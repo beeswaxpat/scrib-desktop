@@ -1,8 +1,8 @@
-﻿name: scrib_desktop
+name: scrib_desktop
 description: "The encrypted Notepad. No tracking. No cloud. Just notes."
 publish_to: 'none'
 
-version: 1.11.0+14
+version: 1.12.0+15
 
 environment:
   sdk: ^3.13.5
@@ -54,9 +54,27 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  msix: ^3.18.0
 
 flutter:
   uses-material-design: true
 
   assets:
     - assets/scrib_icon.png
+
+# Microsoft Store MSIX packaging (built via `dart run msix:create --store`).
+# Portable GitHub / winget zip builds ignore this block completely.
+msix_config:
+  display_name: Scrib Desktop
+  publisher_display_name: Beeswax Pat
+  identity_name: BeeswaxPat.ScribDesktop
+  publisher: CN=1349FC3B-003F-4C04-83D9-CB1AE621DE92
+  msix_version: 1.12.0.0
+  store: true
+  logo_path: assets/scrib_icon.png
+  file_extension: .scrb
+  # Explicitly empty so msix does not inject internetClient (Scrib is 100%
+  # offline). runFullTrust is still added automatically for Win32 Flutter apps.
+  capabilities: ''
+  languages: en-us
+  output_name: scrib-desktop-1.12.0-store

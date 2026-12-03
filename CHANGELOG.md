@@ -4,6 +4,46 @@ All notable changes to Scrib Desktop are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.12.0] - 2026-12-03 - Faster tabs and quit, Explorer file opening and Store packaging
+
+Closing notes, switching tabs and quitting now feel immediate. Double-clicking
+`.scrb`, `.txt` or `.rtf` files opens them directly in Scrib (reusing the open
+window if one is already running), fresh installs save outside OneDrive backup
+folders by default and Microsoft Store MSIX packaging is now configured. The
+`.scrb` file format is unchanged.
+
+### Added
+
+- **Explorer double-click and command-line file opening.** Launching Scrib with
+  one or more `.scrb`, `.txt`, `.rtf` or `.md` file paths opens them directly in
+  tabs (after session restore finishes so the clicked file keeps focus).
+- **Single-instance Win32 handoff.** Opening a file while Scrib is already
+  running brings the existing window to the front and opens the file in a new
+  tab (or focuses its existing tab, prompting to unlock if locked) instead of
+  showing an "already running" error.
+- **Microsoft Store MSIX packaging.** Added `msix` packaging configuration for
+  `BeeswaxPat.ScribDesktop` with built-in `.scrb` file association and no
+  `internetClient` capability.
+
+### Changed
+
+- **Instant tab switching and closing.** Replaced the outer tab `onDoubleTap`
+  gesture recognizer with a direct tap tracker keyed by tab identity, removing
+  the 300 ms gesture-arena delay on every tab click and `X` close button click.
+  Double-clicking a tab still renames it inline. Also skipped tab-bar scroll
+  animations when all tabs already fit.
+- **Instant window hide on quit.** After any unsaved-changes check, Scrib hides
+  the window immediately while session save and `WM_CLOSE` teardown complete in
+  the background.
+- **OneDrive-safe default save folder on fresh installs.** New installs default
+  to `%USERPROFILE%\Scrib` instead of `%USERPROFILE%\Desktop\Scrib` so OneDrive
+  Folder Backup never redirects or syncs notes. Existing installs keep their
+  saved folder untouched.
+
+### Fixed
+
+- Updated the stale `scrib.cfd` contact link in `SECURITY.md` to `scrib.blog`.
+
 ## [1.11.0] - 2026-10-18 - Printing and a table fix
 
 Printing arrives (`Ctrl+P`), and a bug that could replace a table cell's text
