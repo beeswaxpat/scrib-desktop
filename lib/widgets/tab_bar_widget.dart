@@ -28,8 +28,12 @@ class ScribTabBar extends StatefulWidget {
 }
 
 class _ScribTabBarState extends State<ScribTabBar> {
+  static const _doubleTapWindow = Duration(milliseconds: 350);
+
   int? _editingIndex;
   int? _hoveredIndex;
+  EditorTab? _lastTapTab;
+  DateTime? _lastTapTime;
   late TextEditingController _renameController;
   late FocusNode _renameFocus;
   final _tabScrollController = ScrollController();
@@ -76,22 +80,48 @@ class _ScribTabBarState extends State<ScribTabBar> {
   }
 
   /// Scroll the active tab fully into view (Ctrl+Tab can land on a tab that is
-  /// scrolled outside the strip). The two alignment policies together scroll
-  /// only as far as needed, and not at all when the tab is already visible.
+  /// scrolled outside the strip). Skips animation completely when all tabs fit
+  /// inside the viewport so closing or switching tabs never queues wasted
+  /// scroll frames.
   void _revealActiveTab() {
     if (!mounted) return;
+    if (!_tabScrollController.hasClients ||
+        _tabScrollController.position.maxScrollExtent <= 0) {
+      return;
+    }
     final ctx = _activeTabKey.currentContext;
     if (ctx == null) return;
     Scrollable.ensureVisible(
       ctx,
       alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
-      duration: const Duration(milliseconds: 120),
+      duration: const Duration(milliseconds: 60),
     );
     Scrollable.ensureVisible(
       ctx,
       alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
-      duration: const Duration(milliseconds: 120),
+      duration: const Duration(milliseconds: 60),
     );
+  }
+
+  /// Switch tabs immediately on the first click (0 ms, no 300 ms GestureArena
+  /// wait for DoubleTapGestureRecognizer), and enter inline rename if a second
+  /// click lands on the same tab within [_doubleTapWindow]. Tracked by tab
+  /// identity so closing a tab and clicking its successor never misfires rename.
+  void _handleTabTap(EditorProvider editor, int index, EditorTab tab) {
+    if (_editingIndex == index) return;
+    final now = DateTime.now();
+    final isDoubleTap = identical(_lastTapTab, tab) &&
+        _lastTapTime != null &&
+        now.difference(_lastTapTime!) <= _doubleTapWindow;
+    if (isDoubleTap) {
+      _lastTapTab = null;
+      _lastTapTime = null;
+      _startRename(index, tab.fileName);
+      return;
+    }
+    _lastTapTab = tab;
+    _lastTapTime = now;
+    editor.setActiveTab(index);
   }
 
   void _startRename(int index, String currentName) {
@@ -253,8 +283,7 @@ class _ScribTabBarState extends State<ScribTabBar> {
         if (_hoveredIndex == index) setState(() => _hoveredIndex = null);
       },
       child: GestureDetector(
-                  onTap: () => editor.setActiveTab(index),
-                  onDoubleTap: () => _startRename(index, tab.fileName),
+                  onTap: () => _handleTabTap(editor, index, tab),
                   onTertiaryTapUp: (_) => widget.onCloseTab(index),
                   onSecondaryTapUp: (d) => _showTabContextMenu(
                       context, d.globalPosition, index, editor.tabs.length, tab.fileName),

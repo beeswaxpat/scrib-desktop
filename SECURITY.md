@@ -22,7 +22,7 @@ Instead, use GitHub's private vulnerability reporting:
 3. Describe the issue, the affected version, and steps to reproduce.
 
 If private reporting is unavailable, contact the maintainer through the contact
-details on <https://scrib.cfd/>.
+details on <https://scrib.blog/>.
 
 We aim to acknowledge a report within 7 days and to provide a remediation plan
 or fix timeline within 30 days.

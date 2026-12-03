@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -98,13 +99,18 @@ class ClosedTabHistory {
 /// Main Scrib Desktop screen. Delegates dialogs to [dialogs/] and the
 /// save/save-as decision tree to [FileOperations].
 class MainScreen extends StatefulWidget {
-  const MainScreen({super.key});
+  /// File paths passed on launch (e.g. double-clicking a `.scrb` in Explorer).
+  final List<String> initialFiles;
+
+  const MainScreen({super.key, this.initialFiles = const []});
 
   @override
   State<MainScreen> createState() => _MainScreenState();
 }
 
 class _MainScreenState extends State<MainScreen> {
+  static const _launchChannel = MethodChannel('com.beeswaxpat.scrib_desktop/launch');
+
   bool _isDragging = false;
   String? _processingMessage; // non-null → show loading overlay
   final _editorKey = GlobalKey<ScribEditorState>();
@@ -128,6 +134,40 @@ class _MainScreenState extends State<MainScreen> {
     // in build; this handler covers the keyboard (returning false so the event
     // still reaches the focused widget).
     HardwareKeyboard.instance.addHandler(_onGlobalKey);
+    _launchChannel.setMethodCallHandler(_handleLaunchCall);
+    if (widget.initialFiles.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (!mounted) return;
+        await context.read<EditorProvider>().sessionRestoreDone;
+        if (mounted) await _openExternalPaths(widget.initialFiles);
+      });
+    }
+  }
+
+  Future<dynamic> _handleLaunchCall(MethodCall call) async {
+    if (call.method == 'openFiles' && call.arguments is List) {
+      final raw = [
+        for (final item in (call.arguments as List))
+          if (item is String) item,
+      ];
+      if (mounted && raw.isNotEmpty) {
+        unawaited(_openExternalPaths(raw));
+      }
+    }
+  }
+
+  /// Open one or more file paths received from command-line launch args or a
+  /// second-instance handoff (e.g. double-clicking a `.scrb` in Explorer).
+  Future<void> _openExternalPaths(List<String> paths) async {
+    for (final raw in paths) {
+      if (!mounted) return;
+      final path = raw.trim();
+      if (path.isEmpty || path.startsWith('-')) continue;
+      if (FileSystemEntity.isDirectorySync(path)) continue;
+      if (!_isSupportedOpenPath(path)) continue;
+      if (!File(path).existsSync()) continue;
+      await _openFilePath(context, path);
+    }
   }
 
   bool _onGlobalKey(KeyEvent event) {
@@ -137,6 +177,7 @@ class _MainScreenState extends State<MainScreen> {
 
   @override
   void dispose() {
+    _launchChannel.setMethodCallHandler(null);
     HardwareKeyboard.instance.removeHandler(_onGlobalKey);
     _activeQuill.dispose();
     super.dispose();
@@ -742,6 +783,21 @@ class _MainScreenState extends State<MainScreen> {
   Future<void> _openFilePath(BuildContext context, String path) async {
     final editor = context.read<EditorProvider>();
     final ext = path.split('.').last.toLowerCase();
+
+    // If this exact file is already open and unlocked, jump straight to its tab
+    // instead of prompting for a password again or opening a duplicate tab.
+    // Locked placeholders fall through so reopening or double-clicking them
+    // prompts to unlock in place.
+    final targetKey = canonicalPath(path);
+    for (int i = 0; i < editor.tabs.length; i++) {
+      final tab = editor.tabs[i];
+      final openPath = tab.filePath;
+      if (openPath != null && canonicalPath(openPath) == targetKey) {
+        editor.setActiveTab(i);
+        if (!tab.isLocked) return;
+        break;
+      }
+    }
 
     if (ext == 'scrb') {
       final password = await showPasswordPrompt(

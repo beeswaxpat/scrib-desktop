@@ -1,6 +1,7 @@
 #include "flutter_window.h"
 
 #include <optional>
+#include <string>
 
 #include "flutter/generated_plugin_registrant.h"
 
@@ -14,6 +15,10 @@ bool FlutterWindow::OnCreate() {
     return false;
   }
 
+  // Stamp our top-level HWND so a second launch can find and focus this window.
+  ::SetPropW(GetHandle(), kScribInstanceWindowProp,
+             reinterpret_cast<HANDLE>(1));
+
   RECT frame = GetClientArea();
 
   // The size here must match the window dimensions to avoid unnecessary surface
@@ -25,6 +30,13 @@ bool FlutterWindow::OnCreate() {
     return false;
   }
   RegisterPlugins(flutter_controller_->engine());
+
+  launch_channel_ =
+      std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+          flutter_controller_->engine()->messenger(),
+          "com.beeswaxpat.scrib_desktop/launch",
+          &flutter::StandardMethodCodec::GetInstance());
+
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
@@ -40,6 +52,8 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  ::RemovePropW(GetHandle(), kScribInstanceWindowProp);
+  launch_channel_ = nullptr;
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }
@@ -51,6 +65,37 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  if (message == WM_COPYDATA) {
+    const auto* cds = reinterpret_cast<const COPYDATASTRUCT*>(lparam);
+    if (cds && cds->dwData == kScribCopyDataOpenFiles) {
+      if (::IsIconic(hwnd)) {
+        ::ShowWindow(hwnd, SW_RESTORE);
+      }
+      ::SetForegroundWindow(hwnd);
+      if (launch_channel_ && cds->lpData && cds->cbData > 0) {
+        // Split UTF-8 newline-separated paths into an EncodableList.
+        const std::string payload(static_cast<const char*>(cds->lpData),
+                                  cds->cbData);
+        flutter::EncodableList paths;
+        size_t start = 0;
+        while (start < payload.size()) {
+          size_t nl = payload.find('\n', start);
+          if (nl == std::string::npos) nl = payload.size();
+          if (nl > start) {
+            paths.emplace_back(payload.substr(start, nl - start));
+          }
+          start = nl + 1;
+        }
+        if (!paths.empty()) {
+          launch_channel_->InvokeMethod(
+              "openFiles",
+              std::make_unique<flutter::EncodableValue>(std::move(paths)));
+        }
+      }
+      return TRUE;
+    }
+  }
+
   // Give Flutter, including plugins, an opportunity to handle window messages.
   if (flutter_controller_) {
     std::optional<LRESULT> result =

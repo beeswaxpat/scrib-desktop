@@ -12,6 +12,7 @@
 [![Platform: Windows](https://img.shields.io/badge/Platform-Windows_10+-0078D6?logo=windows&logoColor=white)](https://github.com/beeswaxpat/scrib-desktop/releases)
 [![Release](https://img.shields.io/github/v/release/beeswaxpat/scrib-desktop?color=green)](https://github.com/beeswaxpat/scrib-desktop/releases)
 [![Built with Flutter](https://img.shields.io/badge/Built_with-Flutter-02569B?logo=flutter&logoColor=white)](https://flutter.dev/)
+[![Sponsor](https://img.shields.io/badge/Sponsor-GitHub-ea4aaa?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/beeswaxpat)
 
 A tabbed text editor for Windows that encrypts files with AES-256. Plain text, rich text, and its own `.scrb` format. Fully offline: no network code, no telemetry, no accounts.
 
@@ -144,6 +145,10 @@ PRs welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
 Ground rules: no tracking or network calls, no weakening the encryption or key derivation, and read [ARCHITECTURE.md](ARCHITECTURE.md) before touching a save path. `flutter analyze` must report zero issues and `flutter test` must pass.
 
 Report security issues privately through the repository's Security tab. See [SECURITY.md](SECURITY.md).
+
+## Credits
+
+Explorer file-launch handling, Win32 single-instance handoff, OneDrive-safe default folder and tab/quit responsiveness optimizations were built by Neon.
 
 ## License
 

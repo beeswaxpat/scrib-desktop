@@ -756,12 +756,27 @@ class EditorProvider extends ChangeNotifier {
     return 0;
   }
 
+  Future<int>? _sessionRestoreFuture;
+
+  /// Resolves when any in-flight [restorePreviousSession] finishes (or
+  /// immediately if no restore is running). Used so launch-argument files open
+  /// after session restore and win active-tab focus without racing it.
+  Future<void> get sessionRestoreDone async {
+    await _sessionRestoreFuture;
+  }
+
   /// Reopen the tabs recorded by the last quit. Plain and RTF files load
   /// directly; encrypted .scrb files come back as LOCKED tabs so launch never
   /// prompts for passwords and never holds decrypted content the user hasn't
   /// asked for. Missing or unreadable files are skipped. Returns the number of
   /// tabs restored.
-  Future<int> restorePreviousSession() async {
+  Future<int> restorePreviousSession() {
+    final future = _restorePreviousSessionImpl();
+    _sessionRestoreFuture = future;
+    return future;
+  }
+
+  Future<int> _restorePreviousSessionImpl() async {
     final entries = _settingsService.sessionTabs;
     if (entries.isEmpty) return 0;
 

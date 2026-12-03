@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:io';
-import 'package:flutter/foundation.dart' show kDebugMode;
+import 'package:flutter/foundation.dart' show kDebugMode, visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:window_manager/window_manager.dart';
@@ -15,7 +15,42 @@ import 'theme/desktop_theme.dart';
 /// User's choice in the quit-with-unsaved-changes dialog.
 enum _QuitChoice { cancel, discard, save }
 
-void main() async {
+/// Default save directory for a fresh install: `%USERPROFILE%\Scrib`.
+///
+/// Kept directly under the user's home folder instead of `Desktop` or
+/// `Documents` so OneDrive Folder Backup never silently redirects it off the
+/// visible Desktop or syncs plain-text notes to the cloud. Existing installs
+/// with a saved `defaultSaveLocation` keep their chosen folder untouched.
+@visibleForTesting
+String? resolveDefaultSaveDir(String? userProfile) {
+  if (userProfile == null || userProfile.trim().isEmpty) return null;
+  final trimmed = userProfile.trim().replaceAll(RegExp(r'[\\/]+$'), '');
+  if (trimmed.isEmpty) return null;
+  return '$trimmed${Platform.pathSeparator}Scrib';
+}
+
+/// Filter command-line / Explorer-launch arguments down to existing, supported
+/// note files (skipping flags, directories, unsupported extensions and
+/// canonical duplicates).
+@visibleForTesting
+List<String> filterOpenableArgs(List<String> args) {
+  final seen = <String>{};
+  final result = <String>[];
+  for (final raw in args) {
+    final path = raw.trim();
+    if (path.isEmpty || path.startsWith('-')) continue;
+    final dot = path.lastIndexOf('.');
+    if (dot == -1 || dot == path.length - 1) continue;
+    final ext = path.substring(dot + 1).toLowerCase();
+    if (!kOpenableExtensions.contains(ext)) continue;
+    if (!File(path).existsSync()) continue;
+    final key = canonicalPath(path);
+    if (seen.add(key)) result.add(path);
+  }
+  return result;
+}
+
+void main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
 
   await windowManager.ensureInitialized();
@@ -38,18 +73,19 @@ void main() async {
     return;
   }
 
-  // Set default save location on first launch
+  // Set default save location on first launch (%USERPROFILE%\Scrib, outside
+  // OneDrive's Desktop/Documents backup folders).
   if (settingsService.defaultSaveLocation.isEmpty) {
-    final userProfile = Platform.environment['USERPROFILE'];
-    if (userProfile != null) {
-      final scribDir = Directory('$userProfile\\Desktop\\Scrib');
+    final defaultPath = resolveDefaultSaveDir(Platform.environment['USERPROFILE']);
+    if (defaultPath != null) {
+      final scribDir = Directory(defaultPath);
       try {
         if (!await scribDir.exists()) {
           await scribDir.create(recursive: true);
         }
         await settingsService.setDefaultSaveLocation(scribDir.path);
       } catch (_) {
-        // Silently fail if desktop path doesn't exist
+        // Silently fail if home path is unavailable
       }
     }
   }
@@ -114,10 +150,13 @@ void main() async {
     }
   });
 
+  final initialFiles = filterOpenableArgs(args);
+
   runApp(ScribDesktopApp(
     settingsService: settingsService,
     editorProvider: editorProvider,
     fileService: fileService,
+    initialFiles: initialFiles,
   ));
 }
 
@@ -125,12 +164,14 @@ class ScribDesktopApp extends StatefulWidget {
   final SettingsService settingsService;
   final EditorProvider editorProvider;
   final FileService fileService;
+  final List<String> initialFiles;
 
   const ScribDesktopApp({
     super.key,
     required this.settingsService,
     required this.editorProvider,
     required this.fileService,
+    this.initialFiles = const [],
   });
 
   @override
@@ -250,6 +291,13 @@ class _ScribDesktopAppState extends State<ScribDesktopApp> with WindowListener {
     // Task Manager, which loses the very session this block is saving. None of
     // it is worth blocking the quit, so failures are swallowed and the destroy
     // always runs.
+    // Hide the window immediately so quitting feels instant (like Notepad)
+    // while session save / Hive compaction and clean WM_CLOSE teardown finish
+    // invisibly behind the scenes.
+    try {
+      unawaited(windowManager.hide());
+    } catch (_) {}
+
     try {
       if (widget.settingsService.restoreSession) {
         await widget.settingsService.saveSession(
@@ -365,7 +413,7 @@ class _ScribDesktopAppState extends State<ScribDesktopApp> with WindowListener {
         theme: ScribTheme.lightTheme(accentColorIndex: effectiveAccent),
         darkTheme: ScribTheme.darkTheme(accentColorIndex: effectiveAccent),
         themeMode: themeMode,
-        home: const MainScreen(),
+        home: MainScreen(initialFiles: widget.initialFiles),
       ),
     );
   }
