@@ -9,7 +9,7 @@
 # Scrib Desktop
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
-[![Platform: Windows](https://img.shields.io/badge/Platform-Windows_10+-0078D6?logo=windows&logoColor=white)](https://github.com/beeswaxpat/scrib-desktop/releases)
+[![Microsoft Store](https://img.shields.io/badge/Microsoft_Store-$4.99-0078D6?logo=windows&logoColor=white)](https://apps.microsoft.com/detail/9P0CQGL6PKGH)
 [![Release](https://img.shields.io/github/v/release/beeswaxpat/scrib-desktop?color=green)](https://github.com/beeswaxpat/scrib-desktop/releases)
 [![Built with Flutter](https://img.shields.io/badge/Built_with-Flutter-02569B?logo=flutter&logoColor=white)](https://flutter.dev/)
 [![Sponsor](https://img.shields.io/badge/Sponsor-GitHub-ea4aaa?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/beeswaxpat)
@@ -18,7 +18,7 @@ A tabbed text editor for Windows that encrypts files with AES-256. Plain text, r
 
 Built by [Beeswax Pat](https://scrib.blog/) with [Claude](https://claude.ai) · [GNU GPL v3](LICENSE)
 
-**[Download](https://github.com/beeswaxpat/scrib-desktop/releases)** · **[Changelog](CHANGELOG.md)** · **[Architecture](ARCHITECTURE.md)** · **[Security](SECURITY.md)**
+**[Microsoft Store ($4.99)](https://apps.microsoft.com/detail/9P0CQGL6PKGH)** · **[Free GitHub Download](https://github.com/beeswaxpat/scrib-desktop/releases)** · **[Changelog](CHANGELOG.md)** · **[Architecture](ARCHITECTURE.md)** · **[Security](SECURITY.md)**
 
 On your phone? Scrib for iPhone and Android encrypts every note on the device: [App Store](https://apps.apple.com/us/app/scrib-encrypted-offline-notes/id6766088339) · [Google Play](https://play.google.com/store/apps/details?id=com.beeswaxpat.jot).
 
@@ -32,7 +32,9 @@ On your phone? Scrib for iPhone and Android encrypts every note on the device: [
 
 ## Install
 
-With winget, the Windows package manager:
+**Microsoft Store ($4.99 one-time):** [Get Scrib Desktop on the Microsoft Store](https://apps.microsoft.com/detail/9P0CQGL6PKGH) for a Microsoft-signed install (no SmartScreen warning), automatic updates, bundled Visual C++ runtime and automatic `.scrb` double-click file association. Buying the Store build directly supports development.
+
+**Free via winget** (the Windows package manager):
 
 ```
 winget install BeeswaxPat.ScribDesktop
@@ -40,7 +42,7 @@ winget install BeeswaxPat.ScribDesktop
 
 Then open a new terminal and run `scrib_desktop`. `winget upgrade BeeswaxPat.ScribDesktop` installs new versions once they reach winget.
 
-Or download the zip from [Releases](https://github.com/beeswaxpat/scrib-desktop/releases), unzip it and run `scrib_desktop.exe`. The zip route needs the [Microsoft Visual C++ Redistributable](https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist) (x64), which winget installs for you.
+**Free portable zip:** Download the zip from [Releases](https://github.com/beeswaxpat/scrib-desktop/releases), unzip it and run `scrib_desktop.exe`. The zip route needs the [Microsoft Visual C++ Redistributable](https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist) (x64), which winget and the Microsoft Store package handle automatically.
 
 ## Features
 
